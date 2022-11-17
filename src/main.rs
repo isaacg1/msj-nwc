@@ -152,7 +152,9 @@ fn theory(mus: &Vec<f64>, ps: &Vec<f64>, k: usize, server_needs: &Vec<usize>) ->
         g_target[(i, 0)] = rbar / speeds[(i, 0)] - 1.0;
     }
     g_target[(num_states - 1, 0)] = 0.0;
-    let mut to_decomp_g = &prob_mat.transponse() - DMatrix::identity(num_states, num_states);
+    // Transpose means it's a sum over g(y'), where y' is the next state.
+    // This is in contrast to the steady state calcualtion, where we sum over the previous state.
+    let mut to_decomp_g = &prob_mat.transpose() - DMatrix::identity(num_states, num_states);
     for i in 0..num_states {
         to_decomp_g[(num_states - 1, i)] = cont_steady[(i, 0)];
     }
@@ -247,7 +249,7 @@ fn sim(
 }
 
 fn main() {
-    let scenario = 3;
+    let scenario = 1;
     let (mus, ps, k, server_needs) = match scenario {
         0 => (vec![1.0, 2.0], vec![0.5, 0.5], 2, vec![1, 2]),
         1 => (vec![1.0, 10.0], vec![0.5, 0.5], 2, vec![1, 2]),
@@ -270,7 +272,8 @@ fn main() {
         rho, num_jobs, seed, pred, num
     );
     for rho in vec![0.8, 0.83, 0.87, 0.9, 0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 0.985, 0.99, 0.993, 0.997] {
+        let num_jobs = (1_000_000.0/(1.0-rho)) as usize;
         let mean_number = sim(&mus, &ps, k, &server_needs, rbar, rho, num_jobs, seed);
-        println!("{};{}", rho, mean_number);
+        println!("{};{};{}", rho, mean_number, num_jobs);
     }
 }
