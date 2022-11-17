@@ -2,9 +2,8 @@
 extern crate nalgebra as na;
 use na::DMatrix;
 
-use rand::prelude::*;
 use rand::distributions::WeightedIndex;
-use rand_distr::Exp;
+use rand::prelude::*;
 
 use std::collections::HashMap;
 
@@ -84,6 +83,7 @@ fn transitions(
 }
 
 fn theory(mus: &Vec<f64>, ps: &Vec<f64>, k: usize, server_needs: &Vec<usize>) -> (f64, f64) {
+    let debug = true;
     let states = dedup(gen_states(&vec![], k, server_needs), k);
     let trans = transitions(states, k, server_needs.clone(), mus.clone(), ps.clone());
     let mut states_to_index: HashMap<Vec<usize>, usize> = HashMap::new();
@@ -97,7 +97,9 @@ fn theory(mus: &Vec<f64>, ps: &Vec<f64>, k: usize, server_needs: &Vec<usize>) ->
     for (src, dsts) in &trans {
         let col = states_to_index[src];
         for (dst, rate) in dsts {
-            // println!("{:?} -> {:?} at {}", src, dst, rate);
+            if debug {
+                println!("{:?} -> {:?} at {}", src, dst, rate);
+            }
             let row = states_to_index[dst];
             trans_mat[(row, col)] = *rate;
         }
@@ -112,7 +114,10 @@ fn theory(mus: &Vec<f64>, ps: &Vec<f64>, k: usize, server_needs: &Vec<usize>) ->
             prob_mat[(row, col)] = trans_mat[(row, col)] / sum;
         }
     }
-    // println!("{:?}", keys);
+    if debug {
+        println!("{:?}", keys);
+        println!("{:?}", prob_mat);
+    }
     let mut work = prob_mat.clone();
     for _ in 0..10 {
         work = &work * &work;
@@ -123,33 +128,49 @@ fn theory(mus: &Vec<f64>, ps: &Vec<f64>, k: usize, server_needs: &Vec<usize>) ->
     let mut target = DMatrix::zeros(num_states, 1);
     target[(num_states - 1, 0)] = 1.0;
     let emb_steady = decomp.solve(&target).expect("Solve failed");
-    // println!("Emb steady: {:?}", emb_steady.as_slice());
+    if debug {
+        println!("Emb steady: {:?}", emb_steady.as_slice());
+    }
     let speeds = trans_mat.row_sum_tr();
     let speeds_mat = DMatrix::from_diagonal(&speeds);
-    // println!("Speeds: {:?}", speeds.as_slice());
+    if debug {
+        println!("Speeds: {:?}", speeds.as_slice());
+    }
     let mut to_decomp_cont = &trans_mat - &speeds_mat;
     to_decomp_cont.fill_row(num_states - 1, 1.0);
     let decomp_cont = to_decomp_cont.lu();
     let cont_steady = decomp_cont.solve(&target).expect("Solve failed cont");
-    // println!("Cont steady: {:?}", cont_steady.as_slice());
+    if debug {
+        println!("Cont steady: {:?}", cont_steady.as_slice());
+    }
     let rbar = speeds.dot(&cont_steady);
-    // println!("rbar: {}", rbar);
+    if debug {
+        println!("rbar: {}", rbar);
+    }
     let mut g_target = DMatrix::zeros(num_states, 1);
     for i in 0..num_states {
         g_target[(i, 0)] = rbar / speeds[(i, 0)] - 1.0;
     }
     g_target[(num_states - 1, 0)] = 0.0;
-    let mut to_decomp_g = &prob_mat - DMatrix::identity(num_states, num_states);
+    let mut to_decomp_g = &prob_mat.transponse() - DMatrix::identity(num_states, num_states);
     for i in 0..num_states {
         to_decomp_g[(num_states - 1, i)] = cont_steady[(i, 0)];
     }
-    // println!("to_decomp_g: {:?}", to_decomp_g);
-    // println!("g_target: {:?}", g_target.as_slice());
+    if debug {
+        println!("to_decomp_g: {:?}", to_decomp_g);
+    }
+    if debug {
+        println!("g_target: {:?}", g_target.as_slice());
+    }
     let decomp_g = to_decomp_g.lu();
     let g_val = decomp_g.solve(&g_target).expect("G solve failed");
-    // println!("g_val: {:?}", g_val.as_slice());
+    if debug {
+        println!("g_val: {:?}", g_val.as_slice());
+    }
     let num = 1.0 + g_val.dot(&emb_steady);
-    // println!("Numerator: {}", num);
+    if debug {
+        println!("Numerator: {}", num);
+    }
     (rbar, num)
 }
 fn sim(
@@ -170,26 +191,42 @@ fn sim(
     let mut front = vec![];
     let mut num_queue = 0;
     let prob_dist = WeightedIndex::new(ps).expect("Probs");
+    let debug = false;
     while num_arrivals < num_jobs {
-        let servers_front: usize = front.iter().map(|&i| server_needs[i]).sum();
+        if debug {
+            dbg!(num_arrivals, &front, num_queue);
+            std::io::stdin()
+                .read_line(&mut String::new())
+                .expect("pause");
+        }
+        let servers_front: usize = front.iter().map(|&job_class| server_needs[job_class]).sum();
         if servers_front > k {
-            assert!(servers_front - server_needs[front[front.len()-1]] <= k);
+            assert!(servers_front - server_needs[front[front.len() - 1]] <= k);
         }
         let num_service = if servers_front > k {
             front.len() - 1
         } else {
             front.len()
         };
-        let rate: f64 = front.iter().take(num_service).map(|&i| mus[i]).sum::<f64>() + lambda;
-        let event_duration = Exp::new(rate).expect("valid").sample(&mut rng);
-        let mut cutoff = rng.gen_range(0.0..event_duration);
+        let rate: f64 = front
+            .iter()
+            .take(num_service)
+            .map(|&job_class| mus[job_class])
+            .sum::<f64>()
+            + lambda;
+        let cutoff = rng.gen_range(0.0..rate);
+        let mut work = cutoff;
         let mut index = num_service;
-        for i in 0..num_service {
-            cutoff -= mus[i];
-            if cutoff <= 0.0 {
+        for (i, &job_class) in front.iter().take(num_service).enumerate() {
+            work -= mus[job_class];
+            if work <= 0.0 {
                 index = i;
                 break;
             }
+        }
+        if debug {
+            let rates: Vec<f64> = front.iter().take(num_service).map(|&i| mus[i]).collect();
+            dbg!(rate, cutoff, index, rates);
         }
         if index < num_service {
             front.remove(index);
@@ -210,11 +247,12 @@ fn sim(
 }
 
 fn main() {
-    let scenario = 1;
+    let scenario = 3;
     let (mus, ps, k, server_needs) = match scenario {
         0 => (vec![1.0, 2.0], vec![0.5, 0.5], 2, vec![1, 2]),
         1 => (vec![1.0, 10.0], vec![0.5, 0.5], 2, vec![1, 2]),
         2 => (vec![1.0, 2.0], vec![0.5, 0.5], 3, vec![1, 3]),
+        3 => (vec![1.0, 1.0], vec![0.5, 0.5], 2, vec![1, 2]),
         _ => unimplemented!(),
     };
     println!(
@@ -223,11 +261,16 @@ fn main() {
     );
     let (rbar, num) = theory(&mus, &ps, k, &server_needs);
     println!("{}, {}", rbar, num);
-    let rho = 0.9;
-    let num_jobs = 10_000_000;
+    let rho = 0.99;
+    let num_jobs = 100_000_000;
     let seed = 0;
     let pred = num / (1.0 - rho);
-    println!("rho {} num_jobs {} seed {} pred {}", rho, num_jobs, seed, pred);
-    let mean_number = sim(&mus, &ps, k, &server_needs, rbar, rho, num_jobs, seed);
-    println!("E[Q] {} pred {}", mean_number, pred);
+    println!(
+        "rho {} num_jobs {} seed {} pred {} num {}",
+        rho, num_jobs, seed, pred, num
+    );
+    for rho in vec![0.8, 0.83, 0.87, 0.9, 0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 0.985, 0.99, 0.993, 0.997] {
+        let mean_number = sim(&mus, &ps, k, &server_needs, rbar, rho, num_jobs, seed);
+        println!("{};{}", rho, mean_number);
+    }
 }
