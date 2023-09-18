@@ -256,7 +256,7 @@ fn sim(
 
 fn main() {
     //for (scenario, p1) in vec![(7, 0.42), (8, 0.1)] {
-    for scenario in vec![6, 9] {
+    for scenario in vec![11] {
         let p1 = 0.0;
         let (mus, ps, k, server_needs) = match scenario {
             0 => (vec![1.0, 2.0], vec![0.5, 0.5], 2, vec![1, 2]),
@@ -274,6 +274,8 @@ fn main() {
             7 => (vec![1.0 / 4.0, 1.0], vec![p1, 1.0 - p1], 4, vec![1, 4]),
             8 => (vec![1.0 / 10.0, 1.0], vec![p1, 1.0 - p1], 10, vec![1, 10]),
             9 => (vec![1.0, 1.0/2.0], vec![1.0 / 2.0, 1.0 / 2.0], 20, vec![1, 20]),
+            10 => (vec![1.0, 1.0/2.0], vec![1.0 / 2.0, 1.0 / 2.0], 4, vec![1, 2]),
+            11 => (vec![1.0/2.0, 1.0], vec![1.0 / 2.0, 1.0 / 2.0], 4, vec![1, 4]),
             _ => unimplemented!(),
         };
         println!(
@@ -281,8 +283,10 @@ fn main() {
             scenario, mus, ps, k, server_needs
         );
         //print!("{} {}: ", scenario, p1);
-        let (rbar, num) = theory(&mus, &ps, k, &server_needs, false);
+        let debug = true;
+        let (rbar, num) = theory(&mus, &ps, k, &server_needs, debug);
         println!("l^*: {}, D(Y^d)+1: {}", rbar, num);
+        return;
         let num_jobs = 10_000_000;
         let seed = 0;
         println!("seed {}", seed);
