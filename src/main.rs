@@ -255,53 +255,85 @@ fn sim(
 }
 
 fn main() {
-    //for (scenario, p1) in vec![(7, 0.42), (8, 0.1)] {
-    for scenario in vec![11] {
-        let p1 = 0.0;
-        let (mus, ps, k, server_needs) = match scenario {
-            0 => (vec![1.0, 2.0], vec![0.5, 0.5], 2, vec![1, 2]),
-            1 => (vec![1.0, 10.0], vec![0.5, 0.5], 2, vec![1, 2]),
-            2 => (vec![1.0, 2.0], vec![0.5, 0.5], 3, vec![1, 3]),
-            3 => (vec![1.0, 1.0], vec![0.5, 0.5], 2, vec![1, 2]),
-            4 => (vec![1.0, 0.6], vec![2.0 / 3.0, 1.0 / 3.0], 2, vec![1, 2]),
-            5 => (vec![2.0, 1.0], vec![0.9, 0.1], 10, vec![1, 10]),
-            6 => (
-                vec![1.0/3.0, 2.0/3.0, 1.0],
-                vec![1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0],
-                3,
-                vec![1, 2, 3],
-            ),
-            7 => (vec![1.0 / 4.0, 1.0], vec![p1, 1.0 - p1], 4, vec![1, 4]),
-            8 => (vec![1.0 / 10.0, 1.0], vec![p1, 1.0 - p1], 10, vec![1, 10]),
-            9 => (vec![1.0, 1.0/2.0], vec![1.0 / 2.0, 1.0 / 2.0], 20, vec![1, 20]),
-            10 => (vec![1.0, 1.0/2.0], vec![1.0 / 2.0, 1.0 / 2.0], 4, vec![1, 2]),
-            11 => (vec![1.0/2.0, 1.0], vec![1.0 / 2.0, 1.0 / 2.0], 4, vec![1, 4]),
-            _ => unimplemented!(),
-        };
-        println!(
-            "scenario {} mus {:?} ps {:?} k {} server_needs {:?}",
-            scenario, mus, ps, k, server_needs
-        );
-        //print!("{} {}: ", scenario, p1);
-        let debug = true;
-        let (rbar, num) = theory(&mus, &ps, k, &server_needs, debug);
-        println!("l^*: {}, D(Y^d)+1: {}", rbar, num);
-        return;
-        let num_jobs = 10_000_000;
-        let seed = 0;
-        println!("seed {}", seed);
-        println!("rho=l/l^*;E[N]=l E[T]; num_jobs");
-        for rho in vec![
-            0.01, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.83, 0.87, 0.9,
-            0.92, 0.94, 0.95, 0.96, 0.97, 0.98,
-            0.985, 0.99,// 0.993, 0.997,
-        ] {
-            let num_jobs = (num_jobs as f64 / (1.0 - rho)) as usize;
-            let mean_number = sim(&mus, &ps, k, &server_needs, rbar, rho, num_jobs, seed);
-            println!("{};{};{}", rho, mean_number, num_jobs);
-            if mean_number >= 50.0 {
-                continue;
+    if false {
+        //for (scenario, p1) in vec![(7, 0.42), (8, 0.1)] {
+        for scenario in vec![11] {
+            let p1 = 0.0;
+            let (mus, ps, k, server_needs) = match scenario {
+                0 => (vec![1.0, 2.0], vec![0.5, 0.5], 2, vec![1, 2]),
+                1 => (vec![1.0, 10.0], vec![0.5, 0.5], 2, vec![1, 2]),
+                2 => (vec![1.0, 2.0], vec![0.5, 0.5], 3, vec![1, 3]),
+                3 => (vec![1.0, 1.0], vec![0.5, 0.5], 2, vec![1, 2]),
+                4 => (vec![1.0, 0.6], vec![2.0 / 3.0, 1.0 / 3.0], 2, vec![1, 2]),
+                5 => (vec![2.0, 1.0], vec![0.9, 0.1], 10, vec![1, 10]),
+                6 => (
+                    vec![1.0 / 3.0, 2.0 / 3.0, 1.0],
+                    vec![1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0],
+                    3,
+                    vec![1, 2, 3],
+                ),
+                7 => (vec![1.0 / 4.0, 1.0], vec![p1, 1.0 - p1], 4, vec![1, 4]),
+                8 => (vec![1.0 / 10.0, 1.0], vec![p1, 1.0 - p1], 10, vec![1, 10]),
+                9 => (
+                    vec![1.0, 1.0 / 2.0],
+                    vec![1.0 / 2.0, 1.0 / 2.0],
+                    20,
+                    vec![1, 20],
+                ),
+                10 => (
+                    vec![1.0, 1.0 / 2.0],
+                    vec![1.0 / 2.0, 1.0 / 2.0],
+                    4,
+                    vec![1, 2],
+                ),
+                11 => (
+                    vec![1.0 / 2.0, 1.0],
+                    vec![1.0 / 2.0, 1.0 / 2.0],
+                    4,
+                    vec![1, 4],
+                ),
+                _ => unimplemented!(),
+            };
+            println!(
+                "scenario {} mus {:?} ps {:?} k {} server_needs {:?}",
+                scenario, mus, ps, k, server_needs
+            );
+            //print!("{} {}: ", scenario, p1);
+            let debug = false;
+            let (rbar, num) = theory(&mus, &ps, k, &server_needs, debug);
+            println!("l^*: {}, D(Y^d)+1: {}", rbar, num);
+            //return;
+            let num_jobs = 10_000_000;
+            let seed = 0;
+            println!("seed {}", seed);
+            println!("rho=l/l^*;E[N]=l E[T]; num_jobs");
+            for rho in vec![
+                0.01, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.83, 0.87, 0.9, 0.92, 0.94,
+                0.95, 0.96, 0.97, 0.98, 0.985, 0.99, // 0.993, 0.997,
+            ] {
+                let num_jobs = (num_jobs as f64 / (1.0 - rho)) as usize;
+                let mean_number = sim(&mus, &ps, k, &server_needs, rbar, rho, num_jobs, seed);
+                println!("{};{};{}", rho, mean_number, num_jobs);
             }
+        }
+    } else {
+        //let mus = vec![1.0 / 5.0, 1.0];
+        let ps = vec![0.5, 0.5];
+        let k = 5;
+        let server_needs = vec![1, 5];
+        println!("ps {:?} k {} server_needs {:?}", ps, k, server_needs);
+        let num_jobs = 100_000_000;
+        let rho = 0.8;
+        let seed = 0;
+        println!("rho={}; seed={}", rho, seed);
+        println!("mu1/mu2;Delta;E[T];E[T] pred");
+        for mu_exp in 0..=100 {
+            let mu1 = 0.01 * 10000.0f64.powf(mu_exp as f64/100.0);
+            let mus = vec![mu1, 1.0];
+            let (rbar, num) = theory(&mus, &ps, k, &server_needs, false);
+            let delta = num - 1.0;
+            let mean_number = sim(&mus, &ps, k, &server_needs, rbar, rho, num_jobs, seed);
+            println!("{};{};{};{}", mu1, delta, mean_number/rbar, 1.0/rbar * num/(1.0-rho));
         }
     }
 }
