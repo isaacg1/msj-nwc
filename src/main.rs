@@ -1,4 +1,4 @@
-#![feature(is_sorted)]
+//#![feature(is_sorted)]
 extern crate nalgebra as na;
 use na::DMatrix;
 
@@ -22,6 +22,10 @@ fn gen_states(prefix: &Vec<usize>, k: usize, server_needs: &Vec<usize>) -> Vec<V
     out
 }
 
+fn is_sorted(state: &[usize]) -> bool {
+    state.windows(2).all(|pair| pair[0] <= pair[1])
+}
+
 fn dedup(states: Vec<Vec<usize>>, k: usize) -> Vec<Vec<usize>> {
     states
         .into_iter()
@@ -29,9 +33,9 @@ fn dedup(states: Vec<Vec<usize>>, k: usize) -> Vec<Vec<usize>> {
             let sum: usize = state.iter().sum();
             assert!(sum >= k);
             if sum == k {
-                state.is_sorted()
+                is_sorted(state)
             } else {
-                state[..state.len() - 1].is_sorted()
+                is_sorted(&state[..state.len() - 1])
             }
         })
         .collect()
@@ -175,12 +179,13 @@ fn theory(
     if debug {
         println!("g_val: {:?}", g_val.as_slice());
     }
-    let num = 1.0 + g_val.dot(&emb_steady);
+    let num = g_val.dot(&emb_steady);
     if debug {
         println!("Numerator: {}", num);
     }
     (rbar, num)
 }
+
 fn sim(
     mus: &Vec<f64>,
     ps: &Vec<f64>,
@@ -253,13 +258,104 @@ fn sim(
     }
     total_number as f64 / num_jobs as f64
 }
+fn sim_one_and_n(
+    mu_1: f64,
+    mu_n: f64,
+    pn: f64,
+    n: usize,
+    mu: f64,
+    rho: f64,
+    num_jobs: usize,
+    seed: u64,
+) -> f64 {
+    let lambda = mu * rho;
+    let mut rng = StdRng::seed_from_u64(seed);
+    let mut num_arrivals = 0;
+    let mut total_number = 0;
+    // Holds indices
+    // Some means a n-server is present, None means it's note.
+    let mut front = (0, 0);
+    let mut num_queue = 0;
+    let debug = false;
+    while num_arrivals < num_jobs {
+        if debug {
+            dbg!(num_arrivals, &front, num_queue);
+            std::io::stdin()
+                .read_line(&mut String::new())
+                .expect("pause");
+        }
+        let instant_mu = if front.0 > 0 {
+            front.0 as f64 * mu_1
+        } else if front.1 > 0 {
+            assert!(front.1 == 1);
+            mu_n
+        } else {
+            0.0
+        };
+        let comp_cutoff = instant_mu / (instant_mu + lambda);
+        if rng.gen::<f64>() < comp_cutoff {
+            front = match front {
+                (0, 1) => (0, 0),
+                (i, x) => (i-1, x),
+            };
+        } else {
+            num_arrivals += 1;
+            total_number += front.0 + front.1 + num_queue;
+            num_queue += 1;
+        }
+        while num_queue > 0 && front.0 < n && front.1 == 0 {
+            if rng.gen::<f64>() < pn {
+                front.1 += 1;
+            } else {
+                front.0 += 1;
+            }
+            num_queue -= 1;
+        }
+    }
+    total_number as f64 / num_jobs as f64
+}
+
+fn calc_one_and_n(mu_1: f64, mu_n: f64, p_n: f64, n: usize) -> (f64, f64) {
+    let p_1 = 1.0 - p_n;
+    let p1_to_n = p_1.powi(n as i32);
+    let summation: f64 = (1..n).map(|b| p_1.powi(b as i32) / (b as f64 * mu_1)).sum();
+    let cycle = 1.0 / mu_n + 1.0 / (n as f64 * mu_1) * p1_to_n / p_n + summation;
+    let mu = 1.0 / (p_n * cycle);
+    // Generate H table
+    let harmonic: Vec<f64> = (0..n)
+        .scan(0.0, |acc, i| {
+            if i > 0 {
+                *acc += 1.0 / (i as f64);
+            }
+            Some(*acc)
+        })
+        .collect();
+    let delta_term1 = p1_to_n
+        * (1.0 - mu / (n as f64 * mu_1))
+        * (n as f64 - 1.0 + 1.0 / p_n - mu / mu_1 * harmonic[n - 1] - mu / (n as f64 * p_n * mu_1));
+    let delta_summation: f64 = (1..n)
+        .map(|i| {
+            p_1.powi(i as i32)
+                * p_n
+                * (1.0 - mu / (i as f64 * mu_1))
+                * (i as f64 - mu / mu_1 * harmonic[i])
+        })
+        .sum();
+    let delta = delta_term1 + delta_summation;
+    (mu, delta)
+}
 
 fn main() {
-    if false {
+    if true {
         //for (scenario, p1) in vec![(7, 0.42), (8, 0.1)] {
-        for scenario in vec![11] {
-            let p1 = 0.0;
+        for scenario in vec![12] {
+            let n = 1000;
+            let c = 100.0;
+            let pn = c / n as f64;
+            //let alpha = 3.0;
+            //let pn = (n as f64).powf(-alpha);
             let (mus, ps, k, server_needs) = match scenario {
+                /*
                 0 => (vec![1.0, 2.0], vec![0.5, 0.5], 2, vec![1, 2]),
                 1 => (vec![1.0, 10.0], vec![0.5, 0.5], 2, vec![1, 2]),
                 2 => (vec![1.0, 2.0], vec![0.5, 0.5], 3, vec![1, 3]),
@@ -292,6 +388,8 @@ fn main() {
                     4,
                     vec![1, 4],
                 ),
+                */
+                12 => (vec![1.0, 1.0], vec![1.0 - pn, pn], n, vec![1, n]),
                 _ => unimplemented!(),
             };
             println!(
@@ -300,10 +398,17 @@ fn main() {
             );
             //print!("{} {}: ", scenario, p1);
             let debug = false;
-            let (rbar, num) = theory(&mus, &ps, k, &server_needs, debug);
-            println!("l^*: {}, D(Y^d)+1: {}", rbar, num);
-            //return;
-            let num_jobs = 10_000_000;
+            let (mu, delta) = if server_needs == vec![1, k] {
+                calc_one_and_n(mus[0], mus[1], ps[1], k)
+            } else {
+                theory(&mus, &ps, k, &server_needs, debug)
+            };
+            println!("mu: {}, D(Y^d)+1: {}", mu, delta + 1.0);
+            println!("Approx mu: {}", 1.0 / (pn * (1.0 / pn).ln()));
+            println!("Approx Delta: {}", 1.0 / (2.0 * pn));
+            //println!("Approx mu: {}", n as f64);
+            //println!("Approx Delta: {}", (n as f64).powf(2.0 - alpha) * (n as f64).ln().powi(2) / 2.0);
+            let num_jobs = 10_000;
             let seed = 0;
             println!("seed {}", seed);
             println!("rho=l/l^*;E[N]=l E[T]; num_jobs");
@@ -312,8 +417,12 @@ fn main() {
                 0.95, 0.96, 0.97, 0.98, 0.985, 0.99, // 0.993, 0.997,
             ] {
                 let num_jobs = (num_jobs as f64 / (1.0 - rho)) as usize;
-                let mean_number = sim(&mus, &ps, k, &server_needs, rbar, rho, num_jobs, seed);
+                let mean_number = sim(&mus, &ps, k, &server_needs, mu, rho, num_jobs, seed);
                 println!("{};{};{}", rho, mean_number, num_jobs);
+                if server_needs == vec![1, k] {
+                    let mean_number_new = sim_one_and_n(mus[0], mus[1], ps[1], k, mu, rho, num_jobs, seed);
+                    println!("{}", mean_number_new);
+                }
             }
         }
     } else {
@@ -328,12 +437,18 @@ fn main() {
         println!("rho={}; seed={}", rho, seed);
         println!("mu1/mu2;Delta;E[T];E[T] pred");
         for mu_exp in 0..=100 {
-            let mu1 = 0.01 * 10000.0f64.powf(mu_exp as f64/100.0);
+            let mu1 = 0.01 * 10000.0f64.powf(mu_exp as f64 / 100.0);
             let mus = vec![mu1, 1.0];
             let (rbar, num) = theory(&mus, &ps, k, &server_needs, false);
             let delta = num - 1.0;
             let mean_number = sim(&mus, &ps, k, &server_needs, rbar, rho, num_jobs, seed);
-            println!("{};{};{};{}", mu1, delta, mean_number/rbar, 1.0/rbar * num/(1.0-rho));
+            println!(
+                "{};{};{};{}",
+                mu1,
+                delta,
+                mean_number / rbar,
+                1.0 / rbar * num / (1.0 - rho)
+            );
         }
     }
 }

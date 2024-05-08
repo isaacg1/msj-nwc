@@ -34,7 +34,7 @@ for i in [1,0]:
         label=labels[i]
     )
 plt.xlabel("Relative completions $\Delta(Y_d)$")
-plt.ylabel("Relative error $E([T^{pred}] - E[T])/E[T]$")
+plt.ylabel("Relative error $(E[T^{pred}] - E[T])/E[T]$")
 plt.gca().yaxis.set_major_formatter(mtick.PercentFormatter())
 plt.legend()
 filename = "delta-convergence.eps"
