@@ -296,7 +296,7 @@ fn sim_one_and_n(
         if rng.gen::<f64>() < comp_cutoff {
             front = match front {
                 (0, 1) => (0, 0),
-                (i, x) => (i-1, x),
+                (i, x) => (i - 1, x),
             };
         } else {
             num_arrivals += 1;
@@ -348,12 +348,13 @@ fn calc_one_and_n(mu_1: f64, mu_n: f64, p_n: f64, n: usize) -> (f64, f64) {
 fn main() {
     if true {
         //for (scenario, p1) in vec![(7, 0.42), (8, 0.1)] {
-        for scenario in vec![12] {
-            let n = 1000;
-            let c = 100.0;
-            let pn = c / n as f64;
+        for n_exp_double in 2..=16 {
+            let n = (10.0f64.powf(n_exp_double as f64 / 2.0)) as usize;
+            let alpha = 2.0;
+            let pn = 1.0/(n as f64).powf(alpha);
             //let alpha = 3.0;
             //let pn = (n as f64).powf(-alpha);
+            let scenario = 12;
             let (mus, ps, k, server_needs) = match scenario {
                 /*
                 0 => (vec![1.0, 2.0], vec![0.5, 0.5], 2, vec![1, 2]),
@@ -392,10 +393,12 @@ fn main() {
                 12 => (vec![1.0, 1.0], vec![1.0 - pn, pn], n, vec![1, n]),
                 _ => unimplemented!(),
             };
+            /*
             println!(
                 "scenario {} mus {:?} ps {:?} k {} server_needs {:?}",
                 scenario, mus, ps, k, server_needs
             );
+            */
             //print!("{} {}: ", scenario, p1);
             let debug = false;
             let (mu, delta) = if server_needs == vec![1, k] {
@@ -403,12 +406,28 @@ fn main() {
             } else {
                 theory(&mus, &ps, k, &server_needs, debug)
             };
-            println!("mu: {}, D(Y^d)+1: {}", mu, delta + 1.0);
-            println!("Approx mu: {}", 1.0 / (pn * (1.0 / pn).ln()));
-            println!("Approx Delta: {}", 1.0 / (2.0 * pn));
-            //println!("Approx mu: {}", n as f64);
-            //println!("Approx Delta: {}", (n as f64).powf(2.0 - alpha) * (n as f64).ln().powi(2) / 2.0);
-            let num_jobs = 10_000;
+            //println!("mu: {}, D(Y^d)+1: {}", mu, delta + 1.0);
+            let r1mu = mus[0] / (pn * (1.0 / pn).ln());
+            let r1delta = 1.0 / (2.0 * pn);
+            println!("{};{};{};{};{}", n, mu, r1mu, delta, r1delta);
+            /*
+            println!(
+                "R1/2 (p_n = W(1/n)): mu {}, delta+1 {}",
+                r1mu,
+                r1delta + 1.0
+            );
+            println!("R1/2 ratio: mu {}, delta {}", r1mu/mu, (r1delta + 1.0)/(delta + 1.0));
+            if pn < 1.0 / n as f64 {
+                let alpha = - pn.ln()/(n as f64).ln();
+                println!(
+                    "R3 (p_n = 1/n^a): mu {}, delta {}",
+                    n as f64 * mus[0],
+                    (n as f64).powf(2.0 - alpha) * (n as f64).ln().powi(2) / 2.0
+                )
+            }
+            */
+            continue;
+            let num_jobs = 10_000_000;
             let seed = 0;
             println!("seed {}", seed);
             println!("rho=l/l^*;E[N]=l E[T]; num_jobs");
@@ -417,12 +436,12 @@ fn main() {
                 0.95, 0.96, 0.97, 0.98, 0.985, 0.99, // 0.993, 0.997,
             ] {
                 let num_jobs = (num_jobs as f64 / (1.0 - rho)) as usize;
-                let mean_number = sim(&mus, &ps, k, &server_needs, mu, rho, num_jobs, seed);
+                let mean_number = if server_needs == vec![1, k] {
+                    sim_one_and_n(mus[0], mus[1], ps[1], k, mu, rho, num_jobs, seed)
+                } else {
+                    sim(&mus, &ps, k, &server_needs, mu, rho, num_jobs, seed)
+                };
                 println!("{};{};{}", rho, mean_number, num_jobs);
-                if server_needs == vec![1, k] {
-                    let mean_number_new = sim_one_and_n(mus[0], mus[1], ps[1], k, mu, rho, num_jobs, seed);
-                    println!("{}", mean_number_new);
-                }
             }
         }
     } else {
