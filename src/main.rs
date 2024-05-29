@@ -351,7 +351,7 @@ fn main() {
         for alpha in vec![0.5, 1.0, 2.0] {
             println!("alpha: {}", alpha);
             println!("n;mu;r1mu;r3mu;delta;r1delta;r3delta");
-            for n_exp_double in 2..=16 {
+            for n_exp_double in 4..=4 {//2..=16 {
                 let n = (10.0f64.powf(n_exp_double as f64 / 2.0)) as usize;
                 let pn = 1.0 / (n as f64).powf(alpha);
                 //let alpha = 3.0;
@@ -433,7 +433,7 @@ fn main() {
                     )
                 }
                 */
-                continue;
+                //continue;
                 let num_jobs = 10_000_000;
                 let seed = 0;
                 println!("seed {}", seed);
