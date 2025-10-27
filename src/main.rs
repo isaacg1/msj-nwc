@@ -491,13 +491,14 @@ fn calc_and_sim() {
 // New in Oct 2025
 fn vary_mix() {
     let n = 100_000;
-    let alpha_base: f64 = 0.95;
+    let alpha_width: f64 = 0.5;
+    let alpha_count: i64 = 30;
     let server_needs = vec![1, n];
     let mus = vec![1.0, 1.0];
     println!("n {n} server_needs {server_needs:?} mus {mus:?}");
     println!("alpha;mu;delta");
-    for alpha_exp in -10..=10 {
-        let alpha = alpha_base.powi(alpha_exp);
+    for alpha_exp in -alpha_count..=alpha_count {
+        let alpha = alpha_exp as f64 / alpha_count as f64 * alpha_width + 1.2;
         let pn = 1.0 / (n as f64).powf(alpha);
         let ps = vec![1.0-pn, pn];
         let (mu, delta) = calc_one_and_n(mus[0], mus[1], ps[1], n);
