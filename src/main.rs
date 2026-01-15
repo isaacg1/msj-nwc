@@ -558,7 +558,7 @@ fn general() {
     for mult in (2..=10).rev() {
         let n_big = mult * n / 10;
         let mus = vec![1.0, 1.0];
-        let p_big = 1.0 / n_big as f64;
+        let _p_big = 1.0 / n_big as f64;
         let ps = vec![0.9, 0.1];
         let ns = vec![1, n_big];
         let result = theory(&mus, &ps, n, &ns, false);
@@ -633,6 +633,8 @@ fn constant_lambda_varying_alpha() {
         }
     }
 }
+
+// Used in paper revision
 fn constant_fraction_varying_alpha() {
     let n = 10;
     let d = 2;
@@ -655,7 +657,7 @@ fn constant_fraction_varying_alpha() {
         (
             vec![1, n / d],
             vec![1.0, 1.0],
-            vec![0.7, 0.72, 0.74, 0.76, 0.78, 0.8, 0.85],
+            vec![0.7, 0.72, 0.74, 0.76, 0.77, 0.78, 0.79, 0.8, 0.82, 0.85],
             vec![
                 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.8,
                 0.9, 1.0,
@@ -664,13 +666,13 @@ fn constant_fraction_varying_alpha() {
         (
             vec![1, n / d, n],
             vec![1.0, 1.0, 1.0],
-            vec![0.5, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.65, 0.67, 0.7],
+            vec![0.5, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.62, 0.65, 0.67, 0.7],
             vec![0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3],
         ),
     ];
     //let server_needs = vec![1, n];
     //let mus = vec![1.0, 1.0];
-    let num_jobs = 1_000_000;
+    let num_jobs = 100_000_000;
     let seed = 0;
     //let alphas = vec![0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.0];
     //let fractions = vec![0.3, 0.4, 0.45, 0.5, 0.52, 0.53, 0.55, 0.6, 0.7, 0.8, 0.9];
@@ -718,8 +720,30 @@ fn constant_fraction_varying_alpha() {
     }
 }
 
+// Used in paper revision
+fn revision_vary_mix() {
+    let n = 100_000;
+    let alpha_center = 2.0;
+    let alpha_width: f64 = 1.5;
+    let alpha_count: i64 = 30;
+    let server_needs = vec![1, n];
+    let muss = [[1.0, 1.0], [n as f64, 1.0]];
+    for mus in muss {
+        println!("n {n} server_needs {server_needs:?} mus {mus:?}");
+        println!("alpha;mu;delta");
+        for alpha_exp in -alpha_count..=alpha_count {
+            let alpha = alpha_exp as f64 / alpha_count as f64 * alpha_width + alpha_center;
+            let pn = 1.0 / (n as f64).powf(alpha);
+            let ps = vec![1.0 - pn, pn];
+            let (mu, delta) = calc_one_and_n(mus[0], mus[1], ps[1], n);
+            println!("{alpha}; {mu}; {delta}");
+        }
+    }
+}
+
+
 fn main() {
-    let setting = 7;
+    let setting = 8;
     match setting {
         0 => calc_dont_sim(),
         1 => calc_and_sim(),
@@ -729,6 +753,7 @@ fn main() {
         5 => sim_delta_nod(),
         6 => constant_lambda_varying_alpha(),
         7 => constant_fraction_varying_alpha(),
+        8 => revision_vary_mix(),
         _ => unimplemented!(),
     }
 }
