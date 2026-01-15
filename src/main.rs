@@ -372,8 +372,8 @@ fn calc_one_and_nod(mu_1: f64, mu_nod: f64, p_nod: f64, n: usize, d: usize) -> f
         };
         unnorm_arrive.push(i_arrive);
     }
-    println!("unnorm_service {unnorm_service:?}");
-    println!("unnorm_arrive {unnorm_arrive:?}");
+    //println!("unnorm_service {unnorm_service:?}");
+    //println!("unnorm_arrive {unnorm_arrive:?}");
     let unnorm_time_average: Vec<f64> = unnorm_service
         .iter()
         .enumerate()
@@ -577,7 +577,7 @@ fn one_and_nod() {
 }
 
 fn sim_delta_nod() {
-    let n = 10;
+    let n = 100;
     let d = 2;
     let server_needs = vec![1, n / d];
     println!("n {} server_needs {:?}", n, server_needs);
@@ -666,7 +666,9 @@ fn constant_fraction_varying_alpha() {
         (
             vec![1, n / d, n],
             vec![1.0, 1.0, 1.0],
-            vec![0.5, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.62, 0.65, 0.67, 0.7],
+            vec![
+                0.5, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.62, 0.65, 0.67, 0.7,
+            ],
             vec![0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3],
         ),
     ];
@@ -722,22 +724,33 @@ fn constant_fraction_varying_alpha() {
 
 // Used in paper revision
 fn revision_vary_mix() {
-    let n = 100_000;
-    let alpha_center = 2.0;
-    let alpha_width: f64 = 1.5;
-    let alpha_count: i64 = 30;
-    let server_needs = vec![1, n];
-    let muss = [[1.0, 1.0], [n as f64, 1.0]];
-    for mus in muss {
-        println!("n {n} server_needs {server_needs:?} mus {mus:?}");
-        println!("alpha;mu;delta");
-        for alpha_exp in -alpha_count..=alpha_count {
-            let alpha = alpha_exp as f64 / alpha_count as f64 * alpha_width + alpha_center;
-            let pn = 1.0 / (n as f64).powf(alpha);
-            let ps = vec![1.0 - pn, pn];
-            let (mu, delta) = calc_one_and_n(mus[0], mus[1], ps[1], n);
-            println!("{alpha}; {mu}; {delta}");
+    for n in [100, 1000, 10_000, 100_000] {
+        let alpha_count: i64 = 60;
+        let server_needs = vec![1, n];
+        let confs = [(0.5, 2.0, [1.0, 1.0]), (0.5, 3.5, [n as f64, 1.0])];
+        for (alpha_min, alpha_max, mus) in confs {
+            println!("n {n} server_needs {server_needs:?} mus {mus:?}");
+            println!("alpha;mu;delta");
+            for alpha_exp in 0..=alpha_count {
+                let alpha =
+                    alpha_exp as f64 / alpha_count as f64 * (alpha_max - alpha_min) + alpha_min;
+                let pn = 1.0 / (n as f64).powf(alpha);
+                let ps = vec![1.0 - pn, pn];
+                let (mu, delta) = calc_one_and_n(mus[0], mus[1], ps[1], n);
+                println!("{alpha}; {mu}; {delta}");
+            }
         }
+    }
+}
+
+// Used in paper revision
+fn revision_one_and_nod() {
+    for n in [100, 1000, 10_000, 100_000] {
+        let alpha_count: i64 = 60;
+        // TODO!
+        let d = 2;
+        let result = calc_one_and_nod(1.0, 1.0, 0.1, n, d);
+        println!("n {n} d {d} throughput {}", result);
     }
 }
 
