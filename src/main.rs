@@ -747,16 +747,24 @@ fn revision_vary_mix() {
 fn revision_one_and_nod() {
     for n in [100, 1000, 10_000, 100_000] {
         let alpha_count: i64 = 60;
-        // TODO!
         let d = 2;
-        let result = calc_one_and_nod(1.0, 1.0, 0.1, n, d);
-        println!("n {n} d {d} throughput {}", result);
+        let mu_1 = 1.0;
+        let mu_nod = 1.0;
+        let alpha_min = 0.1;
+        let alpha_max = 1.9;
+        println!("n {n} d {d} mus {mu_1} {mu_nod} alpha_min {alpha_min} alpha_max {alpha_max} alpha_count {alpha_count}");
+        println!("alpha;mu");
+        for alpha_exp in 0..=alpha_count {
+            let alpha = alpha_exp as f64 / alpha_count as f64 * (alpha_max - alpha_min) + alpha_min;
+            let p_nod = 1.0 / (n as f64).powf(alpha);
+            let result = calc_one_and_nod(mu_1, mu_nod, p_nod, n, d);
+            println!("{alpha};{result}");
+        }
     }
 }
 
-
 fn main() {
-    let setting = 8;
+    let setting = 9;
     match setting {
         0 => calc_dont_sim(),
         1 => calc_and_sim(),
@@ -767,6 +775,7 @@ fn main() {
         6 => constant_lambda_varying_alpha(),
         7 => constant_fraction_varying_alpha(),
         8 => revision_vary_mix(),
+        9 => revision_one_and_nod(),
         _ => unimplemented!(),
     }
 }
